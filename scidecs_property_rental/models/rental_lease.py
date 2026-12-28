@@ -1,13 +1,17 @@
 # -*- coding: utf-8 -*-
 import calendar
+import logging
 from datetime import timedelta
 
+import psycopg2
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 from .compat import refuse_values, without_defaults
+
+_logger = logging.getLogger(__name__)
 
 REMIND_DAYS = 60
 OWN_STEPS = {"name", "state", "period_ids", "reminded_on", "previous_id", "next_lease_ids", "invoice_ids"}
@@ -49,7 +53,7 @@ class RentalLease(models.Model):
     product_id = fields.Many2one("product.product", string="Rent Item", required=True, domain=[("type", "=", "service")],
                                  default=lambda self: self.env.ref("scidecs_property_rental.product_rent", raise_if_not_found=False))
     tax_ids = fields.Many2many("account.tax", "rental_lease_tax_rel", "lease_id", "tax_id", string="Taxes", compute="_compute_tax_ids", store=True, readonly=False,
-                               precompute=True, domain="[('type_tax_use', '=', 'sale'), ('company_id', 'parent_of', company_id)]")
+                               domain="[('type_tax_use', '=', 'sale'), ('company_id', 'parent_of', company_id)]")
     charge_ids = fields.One2many("rental.charge", "lease_id", string="Other Charges", copy=True)
     period_ids = fields.One2many("rental.period", "lease_id", string="Billed Periods", copy=False)
     amount_open = fields.Monetary(compute="_compute_amount_open", string="Open Amount")
@@ -217,10 +221,11 @@ class RentalLease(models.Model):
                 "views": [(False, "list"), (False, "form")], "domain": [("rental_lease_id", "=", self.id)], "context": {"create": False}}
 
     # ------------------------------------------------------------------ what a period costs
-    def _rent_on(self, day):
-        """The monthly rent in the month of ``day``: each full year adds the increase, from the first month that starts after it."""
+    def _rent_on(self, day, renewal=False):
+        """The monthly rent in the month of ``day``: each full year adds the increase, from the first month that starts after it.
+        A renewal starts a new count, so it takes over every year that is full on the day itself."""
         self.ensure_one()
-        rent, first = self.rent, day.replace(day=1)
+        rent, first = self.rent, day if renewal else day.replace(day=1)
         years = relativedelta(first, self.date_start).years if first > self.date_start else 0
         for _year in range(years if self.increase else 0):
             rent = self.currency_id.round(rent * (1 + self.increase / 100.0))
@@ -251,21 +256,38 @@ class RentalLease(models.Model):
         return periods
 
     # ------------------------------------------------------------------ every day
+    def _each(self, step):
+        """Run ``step`` for each lease. One that fails is written down and does not hold up the others."""
+        for lease in self:
+            try:
+                with self.env.cr.savepoint():
+                    step(lease)
+            except psycopg2.OperationalError:
+                raise  # Odoo runs the job again
+            except Exception as err:
+                _logger.warning("Property Rental: the daily job failed for %s: %s", lease.name, err)
+                title = self.env._("Rent could not be billed")
+                if lease.user_id.active and title not in lease.activity_ids.mapped("summary"):
+                    lease.activity_schedule("mail.mail_activity_data_todo", user_id=lease.user_id.id, summary=title, note=str(err))
+
     @api.model
     def _cron_daily(self):
         today = fields.Date.context_today(self)
-        for lease in self.search([("state", "=", "active"), ("date_end", "<", today)]):
+
+        def finish(lease):
             lease._bill(lease.date_end)  # nothing is forgotten
             lease.sudo().state = "ended"
-        self.search([("state", "=", "active")])._bill_due()
-        soon = self.search([("state", "=", "active"), ("date_end", "!=", False), ("date_end", "<=", today + timedelta(days=REMIND_DAYS)),
-                            ("reminded_on", "=", False), ("notice_on", "=", False)])
-        for lease in soon.filtered(lambda rec: not rec.renewed):
-            if not lease.user_id.active:
-                continue
-            lease.activity_schedule("mail.mail_activity_data_todo", user_id=lease.user_id.id, date_deadline=today,
-                                    summary=self.env._("Lease ends on %s: renew or find a new tenant", lease.date_end))
-            lease.reminded_on = today
+
+        def remind(lease):
+            if lease.user_id.active:
+                lease.activity_schedule("mail.mail_activity_data_todo", user_id=lease.user_id.id, date_deadline=today,
+                                        summary=self.env._("Lease ends on %s: renew or find a new tenant", lease.date_end))
+                lease.reminded_on = today
+
+        self.search([("state", "=", "active"), ("date_end", "<", today)])._each(finish)
+        self.search([("state", "=", "active")])._each(lambda lease: lease._bill_due())
+        self.search([("state", "=", "active"), ("date_end", "!=", False), ("date_end", "<=", today + timedelta(days=REMIND_DAYS)),
+                     ("reminded_on", "=", False), ("notice_on", "=", False)]).filtered(lambda rec: not rec.renewed)._each(remind)
 
 
 class RentalCharge(models.Model):
@@ -278,9 +300,22 @@ class RentalCharge(models.Model):
     currency_id = fields.Many2one(related="lease_id.currency_id")
     product_id = fields.Many2one("product.product", string="Item", required=True, domain=[("type", "=", "service")])
     name = fields.Char(string="Description", compute="_compute_name", store=True, readonly=False, required=True, precompute=True)
-    amount = fields.Monetary(string="Amount a Month", required=True)
+    amount = fields.Monetary(string="Monthly", required=True)
     tax_ids = fields.Many2many("account.tax", "rental_charge_tax_rel", "charge_id", "tax_id", string="Taxes", compute="_compute_tax_ids", store=True, readonly=False,
-                               precompute=True, domain="[('type_tax_use', '=', 'sale'), ('company_id', 'parent_of', company_id)]")
+                               domain="[('type_tax_use', '=', 'sale'), ('company_id', 'parent_of', company_id)]")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            for vals in vals_list:
+                refuse_values(self, vals)
+            self = without_defaults(self, set())
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su:
+            refuse_values(self, vals, {"lease_id"})
+        return super().write(vals)
 
     @api.model
     def _taxes(self, product, lease):
@@ -327,6 +362,21 @@ class RentalDeposit(models.Model):
                 raise ValidationError(self.env._("More would be returned or kept than was received."))
             if move.kind == "deducted" and not (move.name or "").strip():
                 raise ValidationError(self.env._("Write down why the amount is kept."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            for vals in vals_list:
+                refuse_values(self, vals)
+            self = without_defaults(self, set())
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su:
+            refuse_values(self, vals, {"lease_id"})
+            if {"amount", "kind"} & set(vals) and not self.env.user.has_group("scidecs_property_rental.group_rental_manager"):
+                raise UserError(self.env._("Only a manager can correct a deposit line. Add another line instead."))
+        return super().write(vals)
 
     def unlink(self):
         leases = self.lease_id

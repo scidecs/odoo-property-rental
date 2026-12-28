@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """The rent roll: a row for each unit, a column for each month."""
 import calendar
-from datetime import date
+from datetime import date, timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
@@ -9,7 +9,7 @@ from odoo.tools.misc import formatLang
 
 USER = "scidecs_property_rental.group_rental_user"
 # If two leases meet in one month, the one that needs attention is shown
-WEIGHT = {"late": 6, "due": 5, "draft": 4, "open": 3, "paid": 2, "planned": 1, "empty": 0}
+WEIGHT = {"late": 6, "due": 5, "draft": 4, "open": 3, "paid": 2, "planned": 1, "before": 0.5, "empty": 0}
 
 
 class RentalRoll(models.AbstractModel):
@@ -37,7 +37,7 @@ class RentalRoll(models.AbstractModel):
                 groups.append({"id": rec.id, "name": rec.name, "rows": rows})
         late = self.env["rental.period"].search([("company_id", "in", self.env.companies.ids), ("residual", ">", 0), ("date_due", "<", today), ("property_id", "in", chosen.ids)])
         return {
-            "year": year, "month": today.month if today.year == year else 0,
+            "today": fields.Date.to_string(today), "year": year, "month": today.month if today.year == year else 0,
             "months": [calendar.month_abbr[m] for m in range(1, 13)], "groups": groups, "property_id": chosen.id if len(chosen) == 1 and property_id else False,
             "properties": [{"id": rec.id, "name": rec.name} for rec in properties],
             "stats": {"units": len(units), "empty": len(units.filtered(lambda u: u.state in ("empty", "reserved"))),
@@ -61,20 +61,25 @@ class RentalRoll(models.AbstractModel):
 
     @api.model
     def _cell(self, lease, first, last, today):
-        period = lease.period_ids.filtered(lambda p: p.billed and p.date_from <= last and p.date_to >= first)[:1]
-        if period:
-            status, amount = period.status, period.total
-        else:
-            skipped = lease.bill_from and lease.bill_from > last
-            begins = max(first, lease.date_start)
-            status = "paid" if skipped else "due" if begins <= today else "planned"
-            amount = None if skipped else lease._rent_on(begins)
+        """One lease in one month. Of several invoices, or an invoice and a stretch without one, the worst is shown."""
+        start, end = max(first, lease.date_start), min(last, lease.date_end or last)
         words = dict(draft=self.env._("Draft invoice"), open=self.env._("Not paid yet"), late=self.env._("Late"), paid=self.env._("Paid"),
-                     due=self.env._("Not billed"), planned=self.env._("Planned"))
-        text = "%s: %s" % (lease.partner_id.name, words[status] if amount is not None else self.env._("Before the first invoice"))
-        if amount:
+                     due=self.env._("Not billed"), planned=self.env._("Planned"), before=self.env._("Before Bill From"))
+        periods = lease.period_ids.filtered(lambda p: p.billed and p.date_from <= end and p.date_to >= start).sorted("date_from")
+        options = [(period.status, period.invoice_id.id, period.total) for period in periods]
+        if lease.bill_from and lease.bill_from > end:
+            options.append(("before", False, None))
+        else:
+            day = max(start, lease.bill_from) if lease.bill_from else start
+            for period in periods:  # where do the invoices of this month stop?
+                day = max(day, period.date_to + timedelta(days=1)) if period.date_from <= day else day
+            if day <= end:
+                options.append(("due" if day <= today else "planned", False, lease._period_amount(day, end)))
+        status, invoice_id, amount = max(options, key=lambda option: WEIGHT[option[0]])
+        text = "%s: %s" % (lease.partner_id.name, words[status])
+        if amount is not None:
             text += ", " + self._money(lease.currency_id, amount)
-        ends = bool(lease.date_end and first <= lease.date_end <= last and not lease.next_lease_ids.filtered(lambda l: l.state in ("active", "ended")))
+        ends = bool(lease.date_end and first <= lease.date_end <= last and not lease.renewed)
         if ends:
             text += ". " + self.env._("Ends on %s", fields.Date.to_string(lease.date_end))
-        return {"status": status, "lease_id": lease.id, "invoice_id": period.invoice_id.id if period else False, "text": text, "ends": ends}
+        return {"status": status, "lease_id": lease.id, "invoice_id": invoice_id, "text": text, "ends": ends}

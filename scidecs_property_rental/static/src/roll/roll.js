@@ -39,12 +39,13 @@ export class RentRoll extends owl.Component {
             ["draft", _t("Draft invoice")],
             ["due", _t("Not billed")],
             ["planned", _t("Planned")],
+            ["before", _t("Before Bill From")],
             ["empty", _t("Empty")],
         ];
     }
 
     mark(cell) {
-        return { paid: "\u2713", open: "\u2022", late: "!", draft: "D", due: "?", planned: "", empty: "" }[cell.status];
+        return { paid: "\u2713", open: "\u2022", late: "!", draft: "D", due: "?", planned: "", before: "-", empty: "" }[cell.status];
     }
 
     choose(ev) {
@@ -62,16 +63,21 @@ export class RentRoll extends owl.Component {
         return cell.lease_id ? this.record("rental.lease", cell.lease_id) : this.record("rental.unit", row.id);
     }
 
+    get chosen() {
+        const id = this.state.data.property_id;
+        return id ? [["property_id", "=", id]] : [];
+    }
+
     openLate() {
         return this.actionService.doAction({
             type: "ir.actions.act_window", name: _t("Late Rent"), res_model: "rental.period", views: [[false, "list"]],
-            domain: [["residual", ">", 0], ["date_due", "<", new Date().toLocaleDateString("en-CA")]],
+            domain: [["residual", ">", 0], ["date_due", "<", this.state.data.today], ...this.chosen],
         });
     }
 
     openUnits(states) {
         return this.actionService.doAction({
-            type: "ir.actions.act_window", name: _t("Units"), res_model: "rental.unit", views: [[false, "list"], [false, "form"]], domain: [["state", "in", states]],
+            type: "ir.actions.act_window", name: _t("Units"), res_model: "rental.unit", views: [[false, "list"], [false, "form"]], domain: [["state", "in", states], ...this.chosen],
         });
     }
 }

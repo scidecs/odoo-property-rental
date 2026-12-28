@@ -38,7 +38,8 @@ class RentalPeriod(models.Model):
             move = period.invoice_id
             period.billed = bool(move) and move.state != "cancel" and move.payment_state != "reversed"
             period.total = move.amount_total if period.billed else 0.0
-            period.residual = move.amount_residual if period.billed and move.state == "posted" else 0.0
+            # "In payment" is paid for the tenant, also where Odoo keeps the amount open until the bank statement
+            period.residual = move.amount_residual if period.billed and move.state == "posted" and move.payment_state not in ("paid", "in_payment") else 0.0
 
     @api.depends("billed", "residual", "date_due", "invoice_id.state")
     def _compute_status(self):
@@ -79,16 +80,14 @@ class RentalLease(models.Model):
     def _bill(self, until):
         """An invoice for every period that starts up to ``until`` and has none. Safe to run as often as you like."""
         self.ensure_one()
-        self._check_state("active")
+        self._check_state("active", "ended")
         self.check_access_for_step()
         self.env.cr.execute("SELECT id FROM rental_lease WHERE id = %s FOR UPDATE", (self.id,))
         self.period_ids.invalidate_recordset()
         known = {period.date_from: period for period in self.period_ids}
         invoices = self.env["account.move"]
-        for date_from, date_to in self._periods(until):
+        for date_from, date_to in self._not_billed(until, known):
             period = known.get(date_from)
-            if period and period.billed:
-                continue
             invoice = self._make_invoice(date_from, date_to)
             values = {"date_to": date_to, "rent": self._period_amount(date_from, date_to), "invoice_id": invoice.id}
             if period:  # the invoice was cancelled or credited in full
@@ -99,6 +98,20 @@ class RentalLease(models.Model):
                 invoice.action_post()
             invoices |= invoice
         return invoices
+
+    def _not_billed(self, until, known):
+        """The stretches up to ``until`` without an invoice. A last day that moved out leaves a stretch inside a month."""
+        for date_from, date_to in self._periods(until):
+            day = date_from
+            while day <= date_to:
+                period = known.get(day)
+                if period and period.billed:
+                    day = period.date_to + timedelta(days=1)
+                    continue
+                later = [other.date_from for other in known.values() if other.billed and day < other.date_from <= date_to]
+                end = min(later) - timedelta(days=1) if later else date_to
+                yield day, end
+                day = end + timedelta(days=1)
 
     def _make_invoice(self, date_from, date_to):
         self.ensure_one()

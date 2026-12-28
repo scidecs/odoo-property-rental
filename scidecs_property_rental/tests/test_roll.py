@@ -42,6 +42,18 @@ class TestRentRoll(RentalMixin, TransactionCase):
             row, _data = self._row(self.flat)
         self.assertEqual([cell["status"] for cell in row["cells"][:4]], ["draft"] * 3 + ["planned"])
 
+    def test_part_month_without_invoice_and_months_before(self):
+        lease = self._lease(date_end=date(2026, 3, 20), bill_from=date(2026, 3, 1))
+        with self._on("2026-03-02"):
+            lease.action_bill()
+            lease._end_on(date(2026, 4, 15))
+        self.env.invalidate_all()
+        with self._on("2026-03-25"):
+            row, _data = self._row(self.flat)
+        self.assertEqual([cell["status"] for cell in row["cells"][:5]], ["before", "before", "due", "planned", "empty"])
+        self.assertIn("354.84", row["cells"][2]["text"])
+        self.assertIn("500.00", row["cells"][3]["text"])
+
     def test_two_leases_in_one_month(self):
         self._lease(date_end=date(2026, 5, 10))
         self._lease(date_start=date(2026, 5, 20), partner_id=self.tenant2.id)

@@ -33,6 +33,7 @@
     .o_rent_roll_draft { background-color: #4a6fa5; }
     .o_rent_roll_due { background-color: #6b5b95; }
     .o_rent_roll_planned { background-color: rgba(47, 133, 90, 0.18); }
+    .o_rent_roll_before { background-color: rgba(128, 128, 128, 0.18); color: inherit; }
     .o_rent_roll_empty { background-color: transparent; border: 1px dashed rgba(128, 128, 128, 0.5); }
     .o_rent_roll_ends { border-right: 5px solid #1f2933; }
 }

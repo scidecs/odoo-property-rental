@@ -14,11 +14,17 @@ class RentalRenew(models.TransientModel):
     lease_id = fields.Many2one("rental.lease", required=True, readonly=True, ondelete="cascade")
     kind = fields.Selection([("renew", "Renew"), ("notice", "Notice")], required=True, readonly=True)
     currency_id = fields.Many2one(related="lease_id.currency_id")
-    old_rent = fields.Monetary(related="lease_id.rent_now", string="Rent Today")
-    date_start = fields.Date(string="First Day", compute="_compute_date_start", store=True, readonly=False)
-    date_end = fields.Date(string="Last Day", compute="_compute_date_end", store=True, readonly=False)
-    rent = fields.Monetary(string="New Rent a Month", compute="_compute_rent", store=True, readonly=False)
+    old_rent = fields.Monetary(related="lease_id.rent_now", string="Rent Today", related_sudo=False)
+    date_start = fields.Date(string="First Day", compute="_compute_date_start", compute_sudo=False, store=True, readonly=False)
+    date_end = fields.Date(string="Last Day", compute="_compute_date_end", compute_sudo=False, store=True, readonly=False)
+    rent = fields.Monetary(string="New Rent a Month", compute="_compute_rent", compute_sudo=False, store=True, readonly=False)
     keep_deposit = fields.Boolean(string="Move the Deposit", default=True, help="The deposit held is carried over to the new lease.")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        leases = self.env["rental.lease"].browse([vals.get("lease_id") or self.env.context.get("default_lease_id") for vals in vals_list])
+        leases.check_access_for_step()  # a lease of another company tells nothing here
+        return super().create(vals_list)
 
     # One method for each field: a value that is typed for one must not keep the others empty.
     def _new_start(self):
@@ -39,7 +45,7 @@ class RentalRenew(models.TransientModel):
     @api.depends("lease_id", "kind")
     def _compute_rent(self):
         for wizard in self:
-            wizard.rent = wizard.lease_id._rent_on(wizard._new_start()) if wizard.kind == "renew" and wizard.lease_id else 0
+            wizard.rent = wizard.lease_id._rent_on(wizard._new_start(), renewal=True) if wizard.kind == "renew" and wizard.lease_id else 0
 
     def action_confirm(self):
         self.ensure_one()

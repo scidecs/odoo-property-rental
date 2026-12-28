@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 from datetime import date
+from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Command
 from odoo.tests import Form, TransactionCase, tagged
+from odoo.tools import mute_logger
 
 from .common import RentalMixin
 
@@ -139,6 +141,75 @@ class TestRentalLease(RentalMixin, TransactionCase):
         with self._on("2026-03-21"):
             self.env["rental.lease"]._cron_daily()
         self.assertEqual((lease.state, len(lease.period_ids)), ("ended", 3))
+
+    def test_last_day_moved_out_again(self):
+        lease = self._lease(date_end=date(2026, 3, 20))
+        with self._on("2026-03-01"):
+            lease.action_bill()
+            lease._end_on(date(2026, 4, 30))
+            lease.action_bill()
+        march = lease.period_ids.filtered(lambda p: p.date_from.month == 3).sorted("date_from")
+        self.assertEqual([(str(p.date_from), str(p.date_to), p.rent) for p in march], [("2026-03-01", "2026-03-20", 645.16), ("2026-03-21", "2026-03-31", 354.84)])
+        with self._on("2026-03-02"), self.assertRaises(UserError):
+            lease.action_bill()
+
+    def test_one_bad_lease_does_not_stop_the_others(self):
+        bad, good = self._lease(), self._lease(unit_id=self.flat2.id, partner_id=self.tenant2.id)
+        origin = type(self.env["rental.lease"])._make_invoice
+
+        def fail(lease, *args):
+            if lease == bad:
+                raise UserError("No sales journal")
+            return origin(lease, *args)
+        with self._on("2026-01-01"), patch.object(type(self.env["rental.lease"]), "_make_invoice", fail), mute_logger("odoo.addons.scidecs_property_rental.models.rental_lease"):
+            self.env["rental.lease"]._cron_daily()
+            self.env["rental.lease"]._cron_daily()
+        self.assertEqual((len(bad.period_ids), len(good.period_ids), len(bad.activity_ids)), (0, 1, 1))
+
+    def test_ended_lease_can_be_billed_again(self):
+        lease = self._lease(date_end=date(2026, 1, 31))
+        with self._on("2026-02-02"):
+            self.env["rental.lease"]._cron_daily()
+            self.assertEqual(lease.state, "ended")
+            lease.period_ids.invoice_id.button_cancel()
+            lease.action_bill()
+        self.assertTrue(lease.period_ids.billed)
+
+    def test_renewal_keeps_the_year_that_is_full(self):
+        lease = self._lease(date_start=date(2026, 1, 16), date_end=date(2027, 1, 15), increase=10)
+        wizard = self.env["rental.renew"].with_user(self.user).create({"lease_id": lease.id, "kind": "renew"})
+        self.assertEqual((str(wizard.date_start), wizard.rent), ("2027-01-16", 1100))
+
+    def test_archive_and_move(self):
+        self._lease()
+        for record in (self.flat, self.house):
+            with self.assertRaises(ValidationError):
+                record.with_user(self.user).active = False
+        other = self.env["res.company"].create({"name": "Second Landlord"})
+        far = self.env["rental.property"].create({"name": "Far House", "company_id": other.id})
+        with self.assertRaises(ValidationError):
+            self.flat.property_id = far
+        with self.assertRaises(AccessError):
+            self.flat.with_user(self.user).write({"company_id": other.id})
+
+    def test_deposit_lines_are_final_for_a_user(self):
+        lease, other = self._lease(), self._lease(unit_id=self.flat2.id)
+        line = self.env["rental.deposit"].with_user(self.user).create({"lease_id": lease.id, "amount": 500})
+        with self.assertRaises(UserError):
+            line.amount = 1
+        with self.assertRaises(AccessError):
+            line.with_user(self.manager).lease_id = other
+        line.with_user(self.manager).amount = 450
+        self.assertEqual(lease.deposit_balance, 450)
+
+    def test_renewal_window_of_another_company(self):
+        lease = self._lease()
+        other = self.env["res.company"].create({"name": "Second Landlord"})
+        stranger = self._user("spy", "scidecs_property_rental.group_rental_user", companies=other)
+        with self.assertRaises(AccessError):
+            self.env["rental.renew"].with_user(stranger).create({"lease_id": lease.id, "kind": "renew"})
+        with self.assertRaises(AccessError):
+            self.env["rental.renew"].with_user(stranger).new({"lease_id": lease.id, "kind": "renew"}).rent
 
     def test_last_part_month_is_billed_before_the_end(self):
         lease = self._lease(date_end=date(2026, 1, 10))

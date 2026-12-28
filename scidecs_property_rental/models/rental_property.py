@@ -2,7 +2,7 @@
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
-from .compat import sql_constraints
+from .compat import refuse_values, sql_constraints, without_defaults
 
 KINDS = [("flat", "Flat"), ("house", "House"), ("shop", "Shop"), ("office", "Office"), ("storage", "Storage"), ("parking", "Parking"), ("other", "Other")]
 
@@ -33,6 +33,10 @@ class RentalProperty(models.Model):
             rec.empty_count = len(rec.unit_ids.filtered(lambda unit: unit.state in ("empty", "reserved")))
 
     def write(self, vals):
+        if not self.env.su:
+            refuse_values(self, vals)
+        if vals.get("active") is False:
+            self.unit_ids._check_not_let()
         if "company_id" in vals and any(rec.company_id.id != vals["company_id"] and rec.unit_ids.lease_ids for rec in self):
             raise ValidationError(self.env._("A property with leases can't move to another company."))
         return super().write(vals)
@@ -95,6 +99,31 @@ class RentalUnit(models.Model):
         for unit in self:
             if min(unit.rooms, unit.area, unit.asking_rent) < 0:
                 raise ValidationError(self.env._("Rooms, area and rent can't be negative."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            for vals in vals_list:
+                refuse_values(self, vals)
+            self = without_defaults(self, set())
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su:
+            refuse_values(self, vals)
+        if vals.get("active") is False:
+            self._check_not_let()
+        if "property_id" in vals:
+            company = self.env["rental.property"].browse(vals["property_id"]).company_id
+            if any(unit.lease_ids and unit.company_id != company for unit in self):
+                raise ValidationError(self.env._("A unit with leases can't move to a property of another company."))
+        return super().write(vals)
+
+    def _check_not_let(self):
+        """Rent would go on being billed for something nobody sees any more."""
+        let = self.filtered(lambda unit: unit.lease_ids.filtered(lambda lease: lease.state == "active"))
+        if let:
+            raise ValidationError(self.env._("These units have an active lease and can't be archived: %s.", ", ".join(let.mapped("display_name"))))
 
     def action_new_lease(self):
         self.ensure_one()

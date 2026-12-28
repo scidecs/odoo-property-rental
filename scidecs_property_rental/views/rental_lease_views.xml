@@ -19,7 +19,7 @@
             <form string="Lease">
                 <header>
                     <button name="action_activate" type="object" string="Activate" class="btn-primary" invisible="state != 'draft'"/>
-                    <button name="action_bill" type="object" string="Bill Now" class="btn-primary" invisible="state != 'active'"/>
+                    <button name="action_bill" type="object" string="Bill Now" class="btn-primary" invisible="state not in ('active', 'ended')"/>
                     <button name="action_renew" type="object" string="Renew" invisible="state not in ('active', 'ended') or renewed"/>
                     <button name="action_notice" type="object" string="Give Notice" invisible="state != 'active'"/>
                     <button name="action_cancel" type="object" string="Cancel" confirm="Cancel this lease?" invisible="state not in ('draft', 'active')"/>
