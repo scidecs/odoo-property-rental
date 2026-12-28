@@ -10,7 +10,7 @@ KINDS = [("flat", "Flat"), ("house", "House"), ("shop", "Shop"), ("office", "Off
 class RentalProperty(models.Model):
     _name = "rental.property"
     _description = "Property"
-    _inherit = ["mail.thread"]
+    _inherit = ["mail.thread", "mail.activity.mixin"]
     _order = "name"
 
     name = fields.Char(required=True, tracking=True)
@@ -45,7 +45,7 @@ class RentalProperty(models.Model):
 class RentalUnit(models.Model):
     _name = "rental.unit"
     _description = "Rental unit"
-    _inherit = ["mail.thread"]
+    _inherit = ["mail.thread", "mail.activity.mixin"]
     _order = "property_id, sequence, name"
 
     name = fields.Char(string="Unit", required=True)
