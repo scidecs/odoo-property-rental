@@ -21,8 +21,10 @@ class TestRentRoll(RentalMixin, TransactionCase):
 
     def test_one_year(self):
         lease = self._lease(date_start=date(2026, 2, 1), date_end=date(2026, 9, 30), post_invoices=True)
-        with self._on("2026-04-10"):
+        with self._on("2026-01-30"):
             lease._bill(date(2026, 3, 31))
+        self.env.invalidate_all()
+        with self._on("2026-04-10"):
             row, data = self._row(self.flat)
             self.assertEqual([cell["status"] for cell in row["cells"]],
                              ["empty", "late", "late", "due"] + ["planned"] * 5 + ["empty"] * 3)

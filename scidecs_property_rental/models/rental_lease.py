@@ -61,6 +61,7 @@ class RentalLease(models.Model):
     reminded_on = fields.Date(readonly=True, copy=False)
     previous_id = fields.Many2one("rental.lease", string="Renewal of", readonly=True, copy=False, index=True, ondelete="set null")
     next_lease_ids = fields.One2many("rental.lease", "previous_id", string="Renewed by")
+    renewed = fields.Boolean(compute="_compute_renewed")
     note = fields.Text(string="Notes")
 
     # ------------------------------------------------------------------ computed
@@ -68,6 +69,11 @@ class RentalLease(models.Model):
     def _compute_display_name(self):
         for lease in self:
             lease.display_name = "%s (%s)" % (lease.name or "", lease.partner_id.name or "") if lease.partner_id else lease.name or ""
+
+    @api.depends("next_lease_ids.state")
+    def _compute_renewed(self):
+        for lease in self:
+            lease.renewed = bool(lease.next_lease_ids.filtered(lambda other: other.state != "cancelled"))
 
     @api.depends("product_id", "company_id", "partner_id")
     def _compute_tax_ids(self):
@@ -194,7 +200,7 @@ class RentalLease(models.Model):
     def action_renew(self):
         self.ensure_one()
         self._check_state("active", "ended")
-        if self.next_lease_ids.filtered(lambda lease: lease.state != "cancelled"):
+        if self.renewed:
             raise UserError(self.env._("%s is already renewed.", self.name))
         return {"type": "ir.actions.act_window", "name": self.env._("Renew Lease"), "res_model": "rental.renew", "view_mode": "form", "views": [(False, "form")],
                 "target": "new", "context": {"default_lease_id": self.id, "default_kind": "renew"}}
@@ -254,7 +260,7 @@ class RentalLease(models.Model):
         self.search([("state", "=", "active")])._bill_due()
         soon = self.search([("state", "=", "active"), ("date_end", "!=", False), ("date_end", "<=", today + timedelta(days=REMIND_DAYS)),
                             ("reminded_on", "=", False), ("notice_on", "=", False)])
-        for lease in soon.filtered(lambda rec: not rec.next_lease_ids):
+        for lease in soon.filtered(lambda rec: not rec.renewed):
             if not lease.user_id.active:
                 continue
             lease.activity_schedule("mail.mail_activity_data_todo", user_id=lease.user_id.id, date_deadline=today,

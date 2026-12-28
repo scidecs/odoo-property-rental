@@ -117,6 +117,7 @@ class TestRentalLease(RentalMixin, TransactionCase):
         status = lambda day: self._status_on(day)
         self.assertEqual([status("2025-12-01"), status("2026-05-01"), status("2026-11-15"), status("2027-01-01")], ["reserved", "let", "ending", "empty"])
         with self._on("2026-05-01"):
+            self.env.invalidate_all()  # another day is another request
             self.assertIn(self.flat2, self.env["rental.unit"].search([("state", "=", "empty")]))
             self.assertNotIn(self.flat, self.env["rental.unit"].search([("state", "in", ["empty", "reserved"])]))
 
