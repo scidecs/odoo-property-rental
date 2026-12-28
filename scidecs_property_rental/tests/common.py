@@ -45,4 +45,4 @@ class RentalMixin:
         return lease
 
     def _spans(self, lease, until):
-        return [(str(first), str(last), lease._period_amount(first, last)) for first, last in lease._periods(fields.Date.to_date(until))]
+        return [(str(first), str(last), round(lease._period_amount(first, last), 2)) for first, last in lease._periods(fields.Date.to_date(until))]
