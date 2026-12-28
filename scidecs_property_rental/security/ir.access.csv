@@ -1,2 +1,19 @@
 id,name,model_id,group_id/id,operation,domain
 access_rental_usage_settings,rental.usage.settings,rental.usage.settings,base.group_system,crud,
+access_rental_property_user,rental.property user,rental.property,scidecs_property_rental.group_rental_user,cru,
+access_rental_property_manager,rental.property manager,rental.property,scidecs_property_rental.group_rental_manager,crud,
+access_rental_unit_user,rental.unit user,rental.unit,scidecs_property_rental.group_rental_user,cru,
+access_rental_unit_manager,rental.unit manager,rental.unit,scidecs_property_rental.group_rental_manager,crud,
+access_rental_lease_user,rental.lease user,rental.lease,scidecs_property_rental.group_rental_user,cru,
+access_rental_lease_manager,rental.lease manager,rental.lease,scidecs_property_rental.group_rental_manager,crud,
+access_rental_charge_user,rental.charge user,rental.charge,scidecs_property_rental.group_rental_user,crud,
+access_rental_deposit_user,rental.deposit user,rental.deposit,scidecs_property_rental.group_rental_user,cru,
+access_rental_deposit_manager,rental.deposit manager,rental.deposit,scidecs_property_rental.group_rental_manager,crud,
+access_rental_period_user,rental.period user,rental.period,scidecs_property_rental.group_rental_user,r,
+access_rental_renew_user,rental.renew user,rental.renew,scidecs_property_rental.group_rental_user,cru,
+rule_rental_property_company,rental.property company,rental.property,,crud,"[('company_id', 'in', company_ids)]"
+rule_rental_unit_company,rental.unit company,rental.unit,,crud,"[('company_id', 'in', company_ids)]"
+rule_rental_lease_company,rental.lease company,rental.lease,,crud,"[('company_id', 'in', company_ids)]"
+rule_rental_charge_company,rental.charge company,rental.charge,,crud,"[('company_id', 'in', company_ids)]"
+rule_rental_deposit_company,rental.deposit company,rental.deposit,,crud,"[('company_id', 'in', company_ids)]"
+rule_rental_period_company,rental.period company,rental.period,,crud,"[('company_id', 'in', company_ids)]"
