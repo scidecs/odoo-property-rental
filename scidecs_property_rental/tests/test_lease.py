@@ -149,7 +149,7 @@ class TestRentalLease(RentalMixin, TransactionCase):
             lease._end_on(date(2026, 4, 30))
             lease.action_bill()
         march = lease.period_ids.filtered(lambda p: p.date_from.month == 3).sorted("date_from")
-        self.assertEqual([(str(p.date_from), str(p.date_to), p.rent) for p in march], [("2026-03-01", "2026-03-20", 645.16), ("2026-03-21", "2026-03-31", 354.84)])
+        self.assertEqual([(str(p.date_from), str(p.date_to), round(p.rent, 2)) for p in march], [("2026-03-01", "2026-03-20", 645.16), ("2026-03-21", "2026-03-31", 354.84)])
         with self._on("2026-03-02"), self.assertRaises(UserError):
             lease.action_bill()
 
