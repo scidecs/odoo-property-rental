@@ -1,0 +1,13 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_rental_usage_settings,rental.usage.settings,model_rental_usage_settings,base.group_system,1,1,1,1
+access_rental_property_user,rental.property user,model_rental_property,scidecs_property_rental.group_rental_user,1,1,1,0
+access_rental_property_manager,rental.property manager,model_rental_property,scidecs_property_rental.group_rental_manager,1,1,1,1
+access_rental_unit_user,rental.unit user,model_rental_unit,scidecs_property_rental.group_rental_user,1,1,1,0
+access_rental_unit_manager,rental.unit manager,model_rental_unit,scidecs_property_rental.group_rental_manager,1,1,1,1
+access_rental_lease_user,rental.lease user,model_rental_lease,scidecs_property_rental.group_rental_user,1,1,1,0
+access_rental_lease_manager,rental.lease manager,model_rental_lease,scidecs_property_rental.group_rental_manager,1,1,1,1
+access_rental_charge_user,rental.charge user,model_rental_charge,scidecs_property_rental.group_rental_user,1,1,1,1
+access_rental_deposit_user,rental.deposit user,model_rental_deposit,scidecs_property_rental.group_rental_user,1,1,1,0
+access_rental_deposit_manager,rental.deposit manager,model_rental_deposit,scidecs_property_rental.group_rental_manager,1,1,1,1
+access_rental_period_user,rental.period user,model_rental_period,scidecs_property_rental.group_rental_user,1,0,0,0
+access_rental_renew_user,rental.renew user,model_rental_renew,scidecs_property_rental.group_rental_user,1,1,1,0
