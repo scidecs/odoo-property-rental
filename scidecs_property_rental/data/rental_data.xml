@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="product_rent" model="product.product">
+        <field name="name">Rent</field>
+        <field name="type">service</field>
+        <field name="list_price">0</field>
+        <field name="taxes_id" eval="[(5,)]"/>
+        <field name="purchase_ok" eval="False"/>
+    </record>
+    <record id="sequence_rental_lease" model="ir.sequence">
+        <field name="name">Rentals: leases</field>
+        <field name="code">rental.lease</field>
+        <field name="prefix">L/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="cron_rental_daily" model="ir.cron">
+        <field name="name">Rentals: bill rent, end leases, remind</field>
+        <field name="model_id" ref="model_rental_lease"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_daily()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>
