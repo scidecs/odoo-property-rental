@@ -1,0 +1,39 @@
+.o_rent_roll {
+    .o_rent_roll_year { min-width: 72px; opacity: 1; }
+    .o_rent_roll_table {
+        border-collapse: separate;
+        border-spacing: 3px;
+        width: 100%;
+        max-width: 1240px;
+        th { font-weight: 600; text-align: center; padding: 4px; white-space: nowrap; }
+        th:first-child, th:nth-child(2) { text-align: left; }
+        td:first-child { white-space: nowrap; padding-right: 12px; }
+        .o_rent_roll_tenant { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
+        .o_rent_roll_group { text-align: left; padding-top: 16px; font-size: 1.05rem; }
+        .o_rent_roll_now { text-decoration: underline; text-underline-offset: 4px; }
+    }
+    .o_rent_roll_cell {
+        display: block;
+        width: 100%;
+        min-width: 38px;
+        height: 34px;
+        border: 0;
+        border-radius: 4px;
+        font-weight: 700;
+        color: #ffffff;
+        text-align: center;
+        line-height: 34px;
+        padding: 0;
+        &:focus-visible { outline: 2px solid #1f2933; outline-offset: 1px; }
+    }
+    .o_rent_roll_key { width: 26px; min-width: 26px; height: 22px; line-height: 22px; font-size: 0.75rem; }
+    .o_rent_roll_paid { background-color: #2f855a; }
+    .o_rent_roll_open { background-color: #b7791f; }
+    .o_rent_roll_late { background-color: #c53030; }
+    .o_rent_roll_draft { background-color: #4a6fa5; }
+    .o_rent_roll_due { background-color: #6b5b95; }
+    .o_rent_roll_planned { background-color: rgba(47, 133, 90, 0.18); }
+    .o_rent_roll_before { background-color: rgba(128, 128, 128, 0.18); color: inherit; }
+    .o_rent_roll_empty { background-color: transparent; border: 1px dashed rgba(128, 128, 128, 0.5); }
+    .o_rent_roll_ends { border-right: 5px solid #1f2933; }
+}

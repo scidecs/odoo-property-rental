@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="scidecs_property_rental.Roll">
+        <div class="o_rent_roll d-flex flex-column h-100 bg-view" t-if="this.state.data">
+            <div class="d-flex flex-wrap align-items-center gap-2 p-2 border-bottom">
+                <div class="btn-group" role="group" aria-label="Year">
+                    <button type="button" class="btn btn-secondary" aria-label="Year before" t-on-click="() => this.load(this.state.data.year - 1)">&#8249;</button>
+                    <span class="btn btn-secondary disabled o_rent_roll_year"><t t-out="this.state.data.year"/></span>
+                    <button type="button" class="btn btn-secondary" aria-label="Year after" t-on-click="() => this.load(this.state.data.year + 1)">&#8250;</button>
+                </div>
+                <select class="form-select w-auto" aria-label="Property" t-on-change="(ev) => this.choose(ev)">
+                    <option value="0">All properties</option>
+                    <option t-foreach="this.state.data.properties" t-as="item" t-key="item.id" t-att-value="item.id" t-att-selected="item.id === this.state.data.property_id"><t t-out="item.name"/></option>
+                </select>
+                <div class="ms-md-auto d-flex flex-wrap gap-3">
+                    <span><b t-out="this.state.data.stats.units"/> units</span>
+                    <button type="button" class="btn btn-link p-0" t-on-click="() => this.openUnits(['empty', 'reserved'])"><b t-out="this.state.data.stats.empty"/> empty</button>
+                    <button type="button" class="btn btn-link p-0" t-on-click="() => this.openUnits(['ending'])"><b t-out="this.state.data.stats.ending"/> ending</button>
+                    <button type="button" class="btn btn-link p-0" t-att-class="{ 'text-danger': this.state.data.stats.late }" t-on-click="() => this.openLate()"><b t-out="this.state.data.stats.late"/> late<t t-if="this.state.data.stats.late">: <t t-out="this.state.data.stats.late_amount.join(', ')"/></t></button>
+                </div>
+            </div>
+            <div class="flex-grow-1 overflow-auto p-3">
+                <div t-if="!this.state.data.groups.length" class="text-center p-5">
+                    <h2>Add your first property</h2>
+                    <p class="text-muted">Then every unit has a row here, with the rent of the whole year.</p>
+                    <button type="button" class="btn btn-primary" t-on-click="() => this.actionService.doAction('scidecs_property_rental.action_rental_property')">Properties</button>
+                </div>
+                <table t-else="" class="o_rent_roll_table">
+                    <thead><tr><th>Unit</th><th>Tenant</th><th t-foreach="this.state.data.months" t-as="name" t-key="name_index" t-att-class="{ o_rent_roll_now: name_index + 1 === this.state.data.month }"><t t-out="name"/></th></tr></thead>
+                    <tbody t-foreach="this.state.data.groups" t-as="group" t-key="group.id">
+                        <tr><th colspan="14" class="o_rent_roll_group"><a href="#" class="text-reset" t-on-click.prevent="() => this.record('rental.property', group.id)"><t t-out="group.name"/></a></th></tr>
+                        <tr t-foreach="group.rows" t-as="row" t-key="row.id">
+                            <td><a href="#" t-on-click.prevent="() => this.record('rental.unit', row.id)"><t t-out="row.name"/></a></td>
+                            <td class="o_rent_roll_tenant"><t t-if="row.tenant" t-out="row.tenant"/><span t-else="" class="text-muted">-</span></td>
+                            <td t-foreach="row.cells" t-as="cell" t-key="cell.month" class="p-0">
+                                <button type="button" t-attf-class="o_rent_roll_cell o_rent_roll_{{cell.status}} {{cell.ends ? 'o_rent_roll_ends' : ''}}" t-att-title="cell.text" t-att-aria-label="cell.text" t-on-click="() => this.press(cell, row)"><t t-out="this.mark(cell)"/></button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div t-if="this.state.data.groups.length" class="d-flex flex-wrap gap-3 mt-3 text-muted">
+                    <span t-foreach="this.legend" t-as="item" t-key="item[0]" class="d-inline-flex align-items-center gap-1"><span t-attf-class="o_rent_roll_cell o_rent_roll_{{item[0]}} o_rent_roll_key"><t t-out="this.mark({ status: item[0] })"/></span><t t-out="item[1]"/></span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="o_rent_roll_cell o_rent_roll_paid o_rent_roll_ends o_rent_roll_key"/>Lease ends</span>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>
