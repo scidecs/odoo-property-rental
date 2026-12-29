@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_scidecs_property_rental_root" name="Rentals" sequence="71" groups="group_rental_user" web_icon="scidecs_property_rental,static/description/icon.png"/>
+    <menuitem id="menu_rental_roll" name="Rent Roll" parent="menu_scidecs_property_rental_root" action="action_rental_roll" sequence="10"/>
+    <menuitem id="menu_rental_lease" name="Leases" parent="menu_scidecs_property_rental_root" action="action_rental_lease" sequence="20"/>
+    <menuitem id="menu_rental_unit" name="Units" parent="menu_scidecs_property_rental_root" action="action_rental_unit" sequence="30"/>
+    <menuitem id="menu_rental_property" name="Properties" parent="menu_scidecs_property_rental_root" action="action_rental_property" sequence="40"/>
+    <menuitem id="menu_rental_period" name="Billed Rent" parent="menu_scidecs_property_rental_root" action="action_rental_period" sequence="50"/>
+</odoo>
