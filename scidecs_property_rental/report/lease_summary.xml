@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="report_lease">
+        <t t-call="web.html_container"><t t-foreach="docs" t-as="lease"><t t-call="web.external_layout">
+            <div class="page" style="font-family: Arial, Helvetica, 'Liberation Sans', sans-serif;">
+                <h2 style="font-family: inherit;">Lease Summary <span t-out="lease.name"/></h2>
+                <table class="table table-sm" style="width: 100%;">
+                    <tr><td style="width: 35%;">Unit</td><td><strong t-out="lease.unit_id.display_name"/><t t-if="lease.property_id.street"><br/><span t-out="lease.property_id.street"/>, <span t-out="lease.property_id.city or ''"/></t></td></tr>
+                    <tr><td>Tenant</td><td><strong t-out="lease.partner_id.display_name"/></td></tr>
+                    <tr><td>First day</td><td><span t-field="lease.date_start"/></td></tr>
+                    <tr><td>Last day</td><td><span t-if="lease.date_end" t-field="lease.date_end"/><span t-else="">Until notice is given</span></td></tr>
+                    <tr><td>Rent a month, without tax</td><td><span t-field="lease.rent"/></td></tr>
+                    <tr t-if="lease.increase"><td>Yearly increase</td><td><span t-out="'%g' % lease.increase"/> %</td></tr>
+                    <tr t-foreach="lease.charge_ids" t-as="charge"><td t-out="charge.name"/><td><span t-field="charge.amount"/> a month</td></tr>
+                    <tr><td>Billed every</td><td><span t-field="lease.interval"/>, in advance</td></tr>
+                    <tr t-if="lease.deposit"><td>Agreed deposit</td><td><span t-field="lease.deposit"/></td></tr>
+                    <tr t-if="lease.deposit_balance"><td>Deposit held</td><td><span t-field="lease.deposit_balance"/></td></tr>
+                </table>
+                <p>This summary lists what is recorded. It does not replace the signed contract.</p>
+            </div>
+        </t></t></t>
+    </template>
+    <record id="action_report_lease" model="ir.actions.report">
+        <field name="name">Lease Summary</field>
+        <field name="model">rental.lease</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">scidecs_property_rental.report_lease</field>
+        <field name="binding_model_id" ref="model_rental_lease"/>
+        <field name="binding_type">report</field>
+    </record>
+</odoo>
