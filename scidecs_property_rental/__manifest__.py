@@ -6,8 +6,13 @@
 Property Rental
 ===============
 Units, leases and rent, with the whole year on one page. Free, for Odoo 17, 18, 19 and 20, Community and Enterprise.
+
+What this app sends: nothing, until an administrator allows it. It then sends Scidecs, once a day and after an update,
+an install ID, the Odoo address, company names and country, Odoo and app versions, user counts, record counts for this app and an alert contact if you entered one.
+Never tenants, addresses, rents, amounts or the content of a lease. Scidecs may look up public information about your company to understand who uses its apps.
+Privacy policy: www.scidecs.com/privacy
 """,
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.0.1",
     "category": "Services/Real Estate",
     "author": "Scidecs",
     "maintainer": "Scidecs",
